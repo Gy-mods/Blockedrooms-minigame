@@ -1,0 +1,163 @@
+# Texts use MiniMessage: https://docs.advntr.dev/minimessage/format.html
+# Placeholders like <arena> are filled in by the plugin.
+
+prefix: "<dark_gray>[<gold>Blocked Rooms</gold>]</dark_gray> "
+
+# Commands and setup
+no-permission: "<red>You don't have permission to do that."
+player-only: "<red>Only players can do that."
+unknown-arena: "<red>There's no arena called <white><arena></white>."
+unknown-command: "<red>Unknown command. Try <white>/brooms help</white>."
+invalid-name: "<red>Arena names use letters, numbers, - and _, and can't be a command word like <white><arena></white>."
+arena-exists: "<red>Arena <white><arena></white> already exists."
+arena-created: "<green>Created arena <white><arena></white>. You're editing it: set it up, then <white>/brooms save <arena></white>."
+arena-deleted: "<green>Deleted arena <white><arena></white>. Its maze blocks were left in the world."
+arena-busy: "<red>Players are in <white><arena></white> right now. Wait until everyone has quit."
+edit-started: "<yellow>Editing <white><arena></white>. Nobody can join until you <white>/brooms save <arena></white>."
+already-editing: "<yellow><white><arena></white> is already in edit mode."
+not-editing: "<red><white><arena></white> isn't in edit mode. Use <white>/brooms edit <arena></white> first."
+no-edit-arena: "<red>Which arena? Use <white>/brooms <arena> <setting></white>, or <white>/brooms edit <arena></white> first."
+saved: "<green>Saved <white><arena></white>. Players can join now."
+save-missing: "<red>Can't save <white><arena></white> yet: <missing>."
+invalid-number: "<red><white><value></white> isn't a valid number here."
+usage: "<red>Usage: <white><usage></white>"
+setpos-done: "<green>Maze area of <white><arena></white>: <size> blocks, <cells> cells. Floor at y=<y>."
+setpos-small: "<yellow>Note: with floor width <width> this area fits only <cells> cells; it needs at least 2 x 2."
+floorwidth-done: "<green>Hallways in <white><arena></white> are now <value> blocks wide (<cells> cells)."
+wallheight-done: "<green>Walls in <white><arena></white> are now <value> blocks high, top <roof>."
+clonemaze-done: "<green>The clone maze of <white><arena></white> is now <gap> blocks <direction> the maze (its floor at y=<y>)."
+minplayers-done: "<green><white><arena></white> starts with at least <value> players."
+maxplayers-done: "<green><white><arena></white> takes at most <value> players."
+min-over-max: "<red>Min players can't be more than max players (<min> / <max>)."
+lobby-set: "<green>Lobby of <white><arena></white> set to <x> <y> <z> in <world>."
+preview-started: "<yellow>Building both mazes of <white><arena></white>..."
+preview-done: "<green>The mazes of <white><arena></white> are built."
+preview-no-area: "<red>Set a maze area of at least 2 x 2 cells first: <white>/brooms <arena> setpos</white>"
+preview-cooldown: "<yellow>Mazes were built moments ago; try again in <seconds>s."
+proxy-enabled: "<green>Proxy mode is on for <white><arena></white>: players who connect go straight into its lobby."
+proxy-disabled: "<green>Proxy mode is off."
+proxy-taken: "<red>Proxy mode is already on for <white><other></white>. Only one arena per server: <white>/brooms proxy <other> disable</white> first."
+proxy-not-on: "<red>Proxy mode isn't on for <white><arena></white>."
+item-given: "<green>Gave <name><green> to <white><player></white>."
+item-hotbar-full: "<red>The hotbar of <white><player></white> is full."
+list-header: "<gold>Arenas:"
+list-entry: "<gray>- <white><arena></white> <dark_gray>(<state>, <players>/<max>)"
+list-empty: "<gray>No arenas yet. <white>/brooms create <name></white>"
+
+# Lobby
+joined: "<gray><white><player></white> joined. <dark_gray>(<players>/<max>)"
+left: "<gray><white><player></white> left. <dark_gray>(<players>/<max>)"
+join-disabled: "<red><white><arena></white> isn't open right now."
+join-running: "<red>A game is running in <white><arena></white>. Wait until everyone has quit, then join."
+join-full: "<red><white><arena></white> is full."
+already-playing: "<red>You're already in a game. <white>/brooms quit</white> first."
+not-playing: "<red>You aren't in a game."
+countdown-started: "<yellow>Enough players! The game starts in <seconds> seconds."
+countdown: "<yellow>Starting in <white><seconds></white>..."
+countdown-stopped: "<red>Not enough players anymore, the countdown stopped."
+waiting-for-maze: "<yellow>Waiting for the mazes to finish building..."
+
+# Game
+game-started: "<gold>Find your way... and don't let the skeletons see you."
+round-started: "<gray>Round <white><round></white>/<rounds>: <red><monsters> monsters</red> are lurking in the maze."
+mazeshift-title: "<gold><bold>MAZESHIFT"
+mazeshift-subtitle: "<gray>Round <white><round></white>/<rounds>"
+caught-by-skeleton: "<red><white><player></white> was caught by a skeleton and is down! <dark_gray>(<players> still standing)"
+caught-by-mimic: "<red><white><player></white> trusted the wrong player... a mimic got them, they're down! <dark_gray>(<players> still standing)"
+caught-by-armor-stand: "<red><white><player></white> looked away from an armor stand and is down! <dark_gray>(<players> still standing)"
+died: "<red><white><player></white> is down! <dark_gray>(<players> still standing)"
+down-title: "<dark_red><bold>DOWN"
+down-subtitle: "<gray>Round <white><round></white>/<rounds> - wait for a revive potion"
+everyone-down: "<dark_red>Everyone is down. Game over!"
+game-over-down: "<gray>The game is over. Still standing at the end: <white><winners></white>."
+revived: "<green><white><player></white> is back up! <white><reviver></white> revived them."
+revived-title: "<green><bold>REVIVED"
+revived-subtitle: "<gray>by <white><reviver>"
+revive-needs-potion: "<gray>Hold a revive potion to get them back up."
+barrel-label: "<name><newline><yellow><price> points"
+barrel-bought: "<green>You bought <name><green>. <gray>(<points> points left)"
+barrel-too-expensive: "<red>This barrel (<name><red>) costs <white><price></white> points, you have <white><points></white>."
+hotbar-full: "<red>Your hotbar is full. Use something first."
+crystal-used: "<aqua>Crystal! <gray>Speed <level> for <white><seconds></white> seconds."
+energy-shot-used: "<gold>Energy! <gray>Your stamina doesn't drain for <white><seconds></white> seconds."
+backshroom-used: "<gold>Backshroom! <gray>Nothing can catch you for <white><seconds></white> seconds... but it's dark."
+totem-saved: "<yellow>Your totem saved you!"
+totem-saved-killed: "<yellow>Your totem saved you! <gray>The <white><monster></white> crumbled, but it will rise again somewhere else."
+sword-used: "<white>You smashed the <monster>! <gray>Your sword broke, and the <monster> will rise again somewhere else."
+won: "<gold>You survived all <rounds> rounds of the Blocked Rooms! <gray>(<points> points)"
+won-title: "<gold><bold>YOU ESCAPED"
+won-subtitle: "<gray>All <white><rounds></white> rounds survived"
+
+# Barrel items: name and description (the lines under the name). <seconds>, <level> and <darkness> come from
+# config.yml.
+items:
+  crystal:
+    name: "<aqua>Crystal"
+    lore:
+      - "<gray>Right-click: Speed <level>"
+      - "<gray>for <seconds> s."
+  energy-shot:
+    name: "<gold>Energy Shot"
+    lore:
+      - "<gray>Right-click: full stamina that"
+      - "<gray>doesn't drain for <seconds> s."
+  teleporter:
+    name: "<light_purple>Teleporter"
+    lore:
+      - "<gray>Right-click: off to a random"
+      - "<gray>spot of the maze."
+  revive:
+    name: "<white>Revive Potion"
+    lore:
+      - "<gray>Right-click a player who is down"
+      - "<gray>to get them back up."
+  totem:
+    name: "<yellow>Totem of Undying"
+    lore:
+      - "<gray>Hold it: saves you once when you're"
+      - "<gray>caught, and knocks out what caught you."
+  wooden-sword:
+    name: "<white>Wooden Sword"
+    lore:
+      - "<gray>Knocks out any monster in one hit"
+      - "<gray>(it rises again elsewhere), then breaks."
+  backshroom:
+    name: "<gold>Backshroom"
+    lore:
+      - "<gray>Right-click: nothing can catch you"
+      - "<gray>for <seconds> s, but it's dark for <darkness> s."
+
+# Proxy mode
+proxy-game-running: "<red>A game is running here. Come back when it's over."
+proxy-unavailable: "<red>This game isn't open right now."
+proxy-kick: "<gold>Thanks for playing Blocked Rooms!"
+
+# Sidebar
+sidebar:
+  title: "<gold><bold>BLOCKED ROOMS"
+  status-waiting: "<gray>Waiting for <white><needed></white> more"
+  status-starting: "<yellow>Starting in <white><seconds>s"
+  status-building: "<yellow>Building the maze <white><percent>%"
+  outside:
+    - ""
+    - "<gray>Join a game:"
+    - "<yellow><join>"
+    - ""
+    - "<gray>Leave a game:"
+    - "<yellow>/brooms quit"
+  lobby:
+    - ""
+    - "<gray>Arena: <white><arena>"
+    - "<gray>Players: <white><players>/<max>"
+    - "<status>"
+    - ""
+    - "<gray>Leave: <yellow>/brooms quit"
+  game:
+    - ""
+    - "<gray>Arena: <white><arena>"
+    - "<gray>Round: <white><round>/<rounds>"
+    - "<gray>Mazeshift: <yellow><shift>"
+    - "<gray>Points: <aqua><points>"
+    - "<gray>Standing: <white><players></white> <dark_gray>(<down> down)"
+    - ""
+    - "<gray>Leave: <yellow>/brooms quit"

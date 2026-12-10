@@ -1,0 +1,9 @@
+{
+  "id": "blockedrooms",
+  "name": "Blocked Rooms",
+  "version": "${project.version}",
+  "description": "Proxy part of Blocked Rooms: sends players back to the server they came from when they leave a game",
+  "authors": ["sirsz"],
+  "dependencies": [],
+  "main": "me.sirsz.blockedrooms.velocity.BlockedRoomsVelocity"
+}

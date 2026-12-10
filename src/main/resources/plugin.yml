@@ -1,0 +1,19 @@
+name: BlockedRooms
+version: '${project.version}'
+main: me.sirsz.blockedrooms.BlockedRooms
+api-version: '1.21'
+description: ${project.description}
+authors: [sirsz]
+
+commands:
+  brooms:
+    description: Blocked Rooms, the maze minigame
+    usage: /brooms help
+
+permissions:
+  brooms.play:
+    description: Join and quit games
+    default: true
+  brooms.admin:
+    description: Create and edit arenas, proxy mode; in proxy mode admins aren't moved into the game
+    default: op

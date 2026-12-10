@@ -1,0 +1,144 @@
+# Blocked Rooms - a Backrooms-style maze minigame. Texts and the sidebar are in messages.yml.
+
+lobby:
+  # Countdown once enough players are in the lobby. Drops back to waiting if players leave.
+  countdown-seconds: 30
+
+game:
+  # A game is this many rounds; whoever is still in after the last one wins.
+  rounds: 9
+  # Length of a round. At the end of each round comes the mazeshift: everyone moves to the other maze.
+  round-seconds: 60
+  # After a mazeshift, the maze players just left gets a new layout this many seconds later.
+  rebuild-after-seconds: 30
+  # Health in the game, in half hearts (1 = half a heart, 20 = full health).
+  health: 1
+  # Can players hurt each other inside the maze?
+  pvp: false
+
+# Shown on the XP bar while playing. Sprinting uses it up; once it's empty you can't sprint (the food bar drops to 3
+# drumsticks for that) until it has filled back to unlock-at.
+stamina:
+  # How long a full bar lasts while sprinting.
+  sprint-seconds: 5
+  # How long an empty bar takes to fill up again...
+  refill-seconds: 6
+  # ...starting this long after you stop sprinting.
+  rest-seconds: 1
+  # After running dry you can sprint again from this much (0-1).
+  unlock-at: 0.2
+
+# Monsters spawn at the start of every round and are removed at the mazeshift. They all catch a player by touching
+# them (the player is down then), and can't be hurt.
+monsters:
+  # How far they see (blocks); walls block their view.
+  sight-range: 24
+  # How wide they see, in degrees: 180 = everything in front of them, nothing behind their back (360 = all around).
+  # Closer than 2 blocks they notice you anyway, and once they're chasing you they keep looking at you.
+  field-of-view: 180
+  # They spawn where no player can see them, and at least this many blocks away from everyone (when the maze is big
+  # enough).
+  spawn-distance: 12
+  # They walk straight on until a wall makes them turn. This is the chance (0-1) that they take a side hallway at a
+  # crossing anyway.
+  turn-chance: 0.1
+  # How many of each kind a round gets, from the maze's size and the round number.
+  spawning:
+    # Round 1 has one monster per this many square blocks of maze area (a 41 x 41 maze: 2 monsters).
+    square-blocks-per-monster: 800
+    # The last round has this much more than round 1 (1.0 = twice as many); the rounds between grow evenly.
+    growth: 1.0
+    # Round 1 is skeletons only. From round 2 this share of the monsters are mimics, growing to mimic-share-end in
+    # the last round (never more mimics than skeletons).
+    mimic-share-start: 0.15
+    mimic-share-end: 0.5
+    # From round 2, armor stands grow to this share in the last round (rounded: a few or none).
+    armor-stand-share: 0.2
+  skeletons:
+    # Walking speed in the hallways, and running speed when they've seen someone (1 = normal mob speed; the real
+    # speed grows with the square of this). 0.9 walks ~2.2 blocks/s; 1.25 runs ~4.2 blocks/s, about as fast as a
+    # walking player (sprinting is 5.6); 1.4 runs ~5.3.
+    wander-speed: 0.9
+    chase-speed: 1.25
+  # Mimics (a mannequin wearing a player's skin, with that player's name misspelled) move like skeletons.
+  # A skeleton skull on an armor stand. It can't move at all while any player looks at it.
+  armor-stands:
+    # Compared to a skeleton: 0.5 = half as fast when walking, 2 = twice as fast as a running skeleton when it sees
+    # someone and nobody is looking at it.
+    wander-speed: 0.5
+    chase-speed: 2.0
+
+# Little white balls along the middle of every hallway. Walking through one gives points.
+millet-puffs:
+  points: 1
+  # Now and then a big one (a little snow block) instead: this share of them, worth big-points.
+  big-chance: 0.03
+  big-points: 5
+  # Sound when you collect one (any Minecraft sound name), and its pitch (big ones sound lower).
+  sound: entity.generic.eat
+  pitch: 1.6
+
+# Barrels on the floor: click one to buy what's in it. Each barrel holds one random item; weight is how often an item
+# turns up compared to the others (0 = never). Item names and descriptions are in messages.yml (items.*).
+barrels:
+  per-round: 9
+  items:
+    # Splash potion: Speed (level) for everyone it splashes.
+    swiftness:
+      price: 20
+      weight: 3
+      level: 3
+      seconds: 15
+    # Bread, eaten at once with a right-click: full stamina that doesn't drain.
+    energy-shot:
+      price: 20
+      weight: 3
+      seconds: 15
+    # Right-click: off to a random spot of the maze (never right next to a monster).
+    teleporter:
+      price: 30
+      weight: 2
+    # Ghast tear: right-click a player who is down to get them back up.
+    revive:
+      price: 30
+      weight: 2
+    # Saves you once when something would get you, and destroys the monster that did. Works from anywhere in your
+    # inventory.
+    totem:
+      price: 40
+      weight: 1
+    # Destroys any monster in one hit, then breaks.
+    wooden-sword:
+      price: 40
+      weight: 1
+
+maze:
+  # New mazes are built when someone joins an empty lobby, at most once per this many seconds per arena.
+  cooldown-seconds: 15
+  # Time the maze builder may use per server tick (a tick is 50 ms). Higher = faster build, more lag.
+  millis-per-tick: 4
+  # 0 = a perfect maze (exactly one way between two places). Higher values knock out extra walls so the maze has
+  # loops: 0.1 removes walls for about 10% of the cells.
+  loops: 0.1
+  # Share of dead ends that stay (0 = none, 1 = all). The others get one more opening, so the maze has few
+  # hallways that just stop.
+  dead-ends: 0.1
+  blocks:
+    floor: YELLOW_TERRACOTTA
+    wall: SMOOTH_SANDSTONE
+    roof: SMOOTH_QUARTZ
+    # In the roof above the middle of every cell (closed mazes). Use the roof block for no lamps.
+    roof-light: SEA_LANTERN
+  # Open mazes: an invisible light block at the top of every cell, so the maze isn't dark at night.
+  open-maze-lights: true
+
+sidebar:
+  # Show the minigame sidebar (name + join/quit commands) to players who aren't in a game too.
+  show-outside-games: true
+
+proxy:
+  # The arena this server runs in proxy mode (set with /brooms proxy <arena> enable). Only one per server.
+  arena: ''
+  # Only needed when Blocked Rooms isn't installed on the Velocity proxy too: players who leave go to this server.
+  # With Blocked Rooms on Velocity they go back to the server they came from. Empty = kick them instead.
+  fallback-server: ''
