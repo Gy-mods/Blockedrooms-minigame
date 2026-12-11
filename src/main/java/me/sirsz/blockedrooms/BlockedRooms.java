@@ -85,6 +85,12 @@ public final class BlockedRooms extends JavaPlugin {
         }
     }
 
+    /** Reads config.yml again (after an admin command changed it); games started from now on use it. */
+    public void reloadSettings() {
+        reloadConfig();
+        settings = Settings.from(getConfig(), getLogger());
+    }
+
     public Settings settings() {
         return settings;
     }

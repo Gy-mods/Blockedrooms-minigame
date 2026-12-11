@@ -12,7 +12,7 @@ import java.util.List;
  */
 final class ConfigUpdates {
 
-    static final int CURRENT = 2;
+    static final int CURRENT = 3;
     private static final String VERSION = "config-version";
 
     private ConfigUpdates() {
@@ -26,7 +26,8 @@ final class ConfigUpdates {
         }
         if (version < 2) {
             // 0.6.0: crystal (sugar) instead of the swiftness potion, the backshroom, fewer big puffs
-            if (config.contains("millet-puffs.big-chance", true) && config.getDouble("millet-puffs.big-chance") == 0.03) {
+            if (config.contains("millet-puffs.big-chance", true)
+                    && config.getDouble("millet-puffs.big-chance") == 0.03) {
                 config.set("millet-puffs.big-chance", 0.02);
             }
             config.set("barrels.items.swiftness", null);
@@ -36,6 +37,14 @@ final class ConfigUpdates {
                 copyComments(config, defaults, path);
             }
         }
+        if (version < 3) {
+            // 0.7.0: wooden pickaxe, sus pressure plate, vending and gambling machines
+            addFromDefaults(config, defaults, "barrels.items.wooden-pickaxe");
+            addFromDefaults(config, defaults, "barrels.items.sus-pressure-plate");
+            addFromDefaults(config, defaults, "machines");
+        }
+        // Set again so it stays the file's last line
+        config.set(VERSION, null);
         config.set(VERSION, CURRENT);
         copyComments(config, defaults, VERSION);
         return true;
@@ -53,6 +62,9 @@ final class ConfigUpdates {
             }
         }
         copyComments(config, defaults, path);
+        for (String key : section.getKeys(true)) {
+            copyComments(config, defaults, path + "." + key);
+        }
     }
 
     private static void copyComments(Configuration config, Configuration defaults, String path) {

@@ -27,6 +27,10 @@ costs stamina; caught players are down until someone revives them.
 - `/brooms edit test` closes the arena for changes; only when nobody is in it.
 - `/brooms delete test`, `/brooms test info`, `/brooms list`.
 - `/brooms give <item> [player]`: a barrel item, for testing (items only work inside a game).
+- `/brooms machine place <vending|gambling>`: puts a machine down on the block you look at, facing you (to look at).
+- `/brooms machine capture <vending|gambling>`: copies a machine you built into config.yml. Build it free-standing
+  (crafter at the bottom, chiseled bookshelf or shelf on top, anything you like left/right of it and on top), look at
+  its bottom block and run it; front = the way the top block faces. Used from the next game on.
 - The maze generator keeps only about 10% of the dead ends (`maze.dead-ends`); the rest get one more opening.
 - Admin permission: `brooms.admin` (ops). Playing: `brooms.play` (everyone).
 
@@ -74,12 +78,29 @@ costs stamina; caught players are down until someone revives them.
   | Totem of Undying | 40 | Only while you hold it: when something catches you, the totem is used up, you stay up and that monster is knocked out |
   | Wooden Sword | 40 | Hit a monster: it's knocked out and the sword breaks |
   | Backshroom (brown mushroom) | 50 | Right-click: nothing can catch you for 5 s (shown as Resistance), but Darkness for 6 s |
+  | Wooden Pickaxe (the original's hammer) | 20 | Right- or left-click a wall between two rooms: a hole 2 blocks high at the floor, then it breaks. Never the outer wall |
+  | Sus Pressure Plate (land mine) | 30 | Right-click the floor to put it down (a gold plate, hard to see on the yellow floor). Armed after 1.5 s; whoever steps on it first (player or monster) sets it off: everyone within 3 blocks is down, monsters there are knocked out. Walls stop the blast |
 
   Prices, how often each turns up and the durations are in config.yml (`barrels.items`), names and descriptions in
   messages.yml (`items`).
 - **The inventory is locked** in the lobby and the game: items only live in the hotbar (each in its own slot, they
   don't stack), nothing can be moved, put in the off hand, dropped or picked up. With all 9 slots full, barrels
   won't sell you more until you use something.
+- **Machines** (from round 3, one per round at most, gone at the mazeshift; "A vending/gambling machine appeared"
+  in chat): a column of two blocks against a wall inside a room, a crafter at the bottom (what you get pops out of it)
+  and trapdoors on both sides.
+  - **Vending machine**: a chiseled bookshelf full of books on top. Right-click a book to buy it; the books all look
+    the same, only the name tag under each column tells its price (20 / 30 / 40 by default, each column with its own
+    item list). Once a book is bought it's gone.
+  - **Gambling machine**: a shelf on top. Click the machine (either button), 10 points a roll: the three items on the
+    shelf roll and stop one by one, always as three of a kind, and half a second later you get it. Snowballs (40%):
+    20 points if you're within 3 blocks. TNT (20%): blows up everyone within 4 blocks. Dirt (10%): nothing. Chest
+    (30%): a random item (every item equally likely) if you're within 3 blocks. Walls block all of these. One roll at
+    a time.
+  - Everything is in config.yml (`machines`): the round they start, chance, which kind, the blocks (wood types,
+    trapdoors, whatever; or copy your own build with `/brooms machine capture`), the book, columns with prices and
+    items, the price tag item, the roll price, timing, and the outcomes (what the shelf shows, how often, what it
+    does, points, radius, items). Texts are in messages.yml.
 - Players have half a heart. Caught (or dead any other way) means **down**: your body (your skin, sleeping pose) lies
   on the floor where you were caught, and your camera stays on it (spectator, locked to the body) until someone
   revives you. When everyone is down the game is over; at the end of the game everyone leaves (in proxy mode: back to
@@ -100,7 +121,7 @@ from. Without it, players go to `proxy.fallback-server` (config.yml), or get kic
 
 ## Files
 
-- `config.yml`: countdown, rounds and their length, rebuild delay, health, PvP, stamina, monsters (spawning formula,
+- `config.yml`: countdown, rounds and their length, rebuild delay, health, PvP, stamina, machines, monsters (spawning formula,
   speeds, sight range, field of view, spawn distance, turn chance), millet puffs (points, big ones, sound), barrels
   (per round, item prices, weights, durations), maze cooldown/speed/loops/dead ends/blocks, sidebar, proxy.
 - `messages.yml`: every text, the titles, the sidebar lines and the item names/descriptions (MiniMessage).
@@ -109,12 +130,12 @@ from. Without it, players go to `proxy.fallback-server` (config.yml), or get kic
 ## Supported versions
 
 - **Paper 1.21.9, 1.21.10, 1.21.11, 26.1.x, 26.2 and 26.3**: the same jar, each one played through in-game (v0.5.0,
-  2026-10-26: monsters, mimics, armor stands, puffs, barrels, all items, mazeshift, down, revive, end of game); v0.6.0
-  compiles against all of them and was played on 1.21.11. Not older than 1.21.9: mannequins (mimics, bodies) came
+  2026-10-26: monsters, mimics, armor stands, puffs, barrels, all items, mazeshift, down, revive, end of game); v0.6.0 and
+  v0.7.0 compile against all of them and were played on 1.21.11. Not older than 1.21.9: mannequins (mimics, bodies) came
   with 1.21.9. Paper 1.21.x needs Java 21, 26.x needs Java 25.
 - **Updating**: config.yml has a `config-version`; older files are updated on startup (new settings added with their
-  comments, your own values kept). messages.yml isn't rewritten: new texts come from the built-in defaults until you
-  add them, and changed default texts only show after deleting messages.yml (it's written again).
+  comments, your own values kept). messages.yml isn't rewritten: new texts come from the built-in defaults (since
+  0.7.0; 0.6.0 showed their names instead), and changed default texts only show after deleting messages.yml.
 - **Velocity** (proxy mode, optional): tested on 4.3.0; the Velocity part also compiles against 3.4.0 and 4.0.0.
 
 ## Building and testing

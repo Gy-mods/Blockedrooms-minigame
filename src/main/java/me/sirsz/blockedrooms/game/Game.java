@@ -7,10 +7,13 @@ import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Sound;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -118,13 +121,17 @@ public final class Game {
      * game is over and they all leave.
      */
     public void down(Player player, MonsterKind by) {
+        downBy(player, by == null ? "died" : "caught-by-" + by.name().toLowerCase(Locale.ROOT).replace('_', '-'));
+    }
+
+    /** Down, announced with the message {@code message} (messages.yml). */
+    void downBy(Player player, String message) {
         if (state != GameState.PLAYING || match == null || match.over() || !players.contains(player.getUniqueId())
                 || match.isDown(player)) {
             return;
         }
         match.down(player);
         int standing = match.standing().size();
-        String message = by == null ? "died" : "caught-by-" + by.name().toLowerCase(Locale.ROOT).replace('_', '-');
         broadcast(message, ph("player", player.getName()), ph("players", standing));
         player.showTitle(Title.title(plugin.messages().get("down-title"),
                 plugin.messages().get("down-subtitle", ph("round", match.round()),
@@ -375,8 +382,11 @@ public final class Game {
         down(player, by);
     }
 
-    /** Right-click with a game item; returns whether it was used up. */
-    public boolean useItem(Player player, ShopItem item) {
+    /**
+     * A click with a game item ({@code block}: the block clicked, null in the air; {@code face}: its side); returns
+     * whether it was used up.
+     */
+    public boolean useItem(Player player, ShopItem item, Block block, BlockFace face) {
         if (!standingInGame(player)) {
             return false;
         }
@@ -385,11 +395,39 @@ public final class Game {
             case ENERGY_SHOT -> match.energize(player);
             case TELEPORTER -> match.teleportRandomly(player);
             case BACKSHROOM -> match.backshroom(player);
+            case WOODEN_PICKAXE -> {
+                return match.smashWall(player, block);
+            }
+            case SUS_PRESSURE_PLATE -> {
+                return match.placeMine(player, block, face);
+            }
             default -> {
                 return false;
             }
         }
         return true;
+    }
+
+    /** Is this block part of this game's machine (then vanilla doesn't get to use it)? */
+    public boolean isMachineBlock(Block block) {
+        return match != null && match.isMachineBlock(block);
+    }
+
+    public boolean isMachineHitbox(Entity entity) {
+        return match != null && match.isMachineHitbox(entity);
+    }
+
+    /** A right-click on the machine's block {@code block} ({@code at}: where on it, {@code face}: which side). */
+    public void clickMachineBlock(Player player, Block block, Vector at, BlockFace face) {
+        if (standingInGame(player)) {
+            match.clickMachineBlock(player, block, at, face);
+        }
+    }
+
+    public void clickMachineHitbox(Player player) {
+        if (standingInGame(player)) {
+            match.clickMachineHitbox(player);
+        }
     }
 
     /** {@code reviver} clicked a down player's body holding a revive potion. */

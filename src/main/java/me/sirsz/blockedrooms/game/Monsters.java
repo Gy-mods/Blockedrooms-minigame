@@ -236,6 +236,15 @@ final class Monsters {
         return null;
     }
 
+    /** The monsters' walkers (what moves, touches and gets blown up). */
+    List<Entity> walkers() {
+        List<Entity> walkers = new ArrayList<>();
+        for (Hunter hunter : hunters) {
+            walkers.add(hunter.mob);
+        }
+        return walkers;
+    }
+
     /** Where the monsters are, so nobody gets teleported next to one. */
     List<Location> positions() {
         List<Location> positions = new ArrayList<>();

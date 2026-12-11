@@ -9,8 +9,10 @@ import me.sirsz.blockedrooms.maze.MazeLayout;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.EntityEffect;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -18,6 +20,8 @@ import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Mannequin;
@@ -29,15 +33,18 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 
 import static me.sirsz.blockedrooms.Messages.ph;
@@ -46,9 +53,10 @@ import static me.sirsz.blockedrooms.Messages.ph;
  * A running game: rounds of {@code round-seconds}, each starting with new monsters (see {@link SpawnPlan}), millet
  * puffs and barrels in the maze players are in. At the end of a round comes the mazeshift: all of that is removed and
  * everyone moves to the nearest open spot of the other maze (original <-> clone); {@code rebuild-after-seconds} later
- * the maze they left gets a new layout for the next shift. Caught players are down: their body lies on the floor and
- * their camera stays on it until the game ends or someone revives them. Whoever still stands after the last round
- * wins.
+ * the maze they left gets a new layout for the next shift. From a later round a machine may turn up too (see
+ * {@link Machines}), and players may put down sus pressure plates. Caught players are down: their body lies on the
+ * floor and their camera stays on it until the game ends or someone revives them. Whoever still stands after the last
+ * round wins.
  */
 final class Match {
 
@@ -78,6 +86,8 @@ final class Match {
     private final ShopItems shopItems;
     private final Puffs puffs = new Puffs();
     private final Barrels barrels = new Barrels();
+    private final Mines mines = new Mines();
+    private final Machines machines;
     private final Map<UUID, Integer> points = new HashMap<>();
     private final Map<UUID, StaminaBar> stamina = new HashMap<>();
     private final Map<UUID, Down> downed = new HashMap<>();
@@ -103,6 +113,7 @@ final class Match {
         this.monsters = new Monsters(settings.monsters());
         this.shopItems = plugin.shopItems();
         this.world = arena.world();
+        this.machines = new Machines(plugin, this);
     }
 
     /** Drops the players at random spots of the original maze and starts round 1. */
@@ -144,13 +155,16 @@ final class Match {
         return new Location(world, geometry.cellCenterX(cx), geometry.floorY() + 1, geometry.cellCenterZ(cz), yaw, 0);
     }
 
-    /** New monsters, puffs and barrels in the maze players are in now. */
+    /** New monsters, puffs, barrels and maybe a machine in the maze players are in now. */
     private void startRound(List<Player> players) {
         MazeGeometry geometry = mazes.geometry(active);
         MazeLayout maze = mazes.layout(active);
         Settings.PickupSettings pickups = settings.pickups();
         puffs.spawn(world, geometry, maze, pickups.bigPuffChance());
-        barrels.spawn(shopItems.pick(pickups.barrels()), world, geometry, maze, puffs.columns(), players,
+        Set<Long> taken = new HashSet<>(puffs.columns());
+        Machines.Kind machine = machines.spawnRound(round, world, geometry, maze, taken, players);
+        taken.addAll(machines.footprint());
+        barrels.spawn(shopItems.pick(pickups.barrels()), world, geometry, maze, taken, players,
                 item -> plugin.messages().get("barrel-label", ph("name", shopItems.name(item)),
                         ph("price", pickups.offer(item).price())));
         long area = (long) geometry.sizeX() * geometry.sizeZ();
@@ -161,6 +175,9 @@ final class Match {
         for (Player player : game.onlinePlayers()) {
             plugin.messages().send(player, "round-started", ph("round", round), ph("rounds", settings.rounds()),
                     ph("monsters", plan.total()));
+            if (machine != null) {
+                plugin.messages().send(player, "machine-appeared-" + machine.name().toLowerCase(Locale.ROOT));
+            }
         }
     }
 
@@ -182,6 +199,12 @@ final class Match {
             player.playSound(player.getLocation(), pickups.puffSound(), SoundCategory.PLAYERS, pickup.big() ? 1 : 0.8f,
                     pickup.big() ? pickups.puffPitch() * 0.6f : pickups.puffPitch());
         }
+        for (Location boom : mines.tick(ticks, standing, settings.pickups().mines().monstersTrigger()
+                ? monsters.walkers() : List.of())) {
+            explosion(boom, settings.pickups().mines().radius(), "blown-up-by-mine");
+        }
+        machines.tick(ticks);
+        standing = standing();
         for (Monsters.Catch caught : monsters.tick(standing)) {
             Player player = caught.player();
             if (isProtected(player) || saveWithTotem(player, caught.monster())) {
@@ -548,6 +571,142 @@ final class Match {
         return downed.size();
     }
 
+    // ---- wooden pickaxe, sus pressure plates, explosions ----
+
+    /**
+     * Wooden pickaxe on a wall: a hole two blocks high at the floor, in a wall between two rooms (never the outer wall
+     * or a corner pillar). Returns whether it worked (the pickaxe is used up then).
+     */
+    boolean smashWall(Player player, Block block) {
+        MazeGeometry geometry = mazes.geometry(active);
+        MazeLayout maze = mazes.layout(active);
+        int pitch = geometry.pitch();
+        int lx = block == null ? -1 : block.getX() - geometry.minX();
+        int lz = block == null ? -1 : block.getZ() - geometry.minZ();
+        boolean inside = block != null && block.getWorld() == world && lx > 0 && lz > 0
+                && lx < geometry.cellsX() * pitch && lz < geometry.cellsZ() * pitch
+                && block.getY() > geometry.floorY() && block.getY() <= geometry.topY();
+        // On exactly one wall line: a wall between two rooms, not where walls cross
+        if (!inside || (lx % pitch == 0) == (lz % pitch == 0) || !geometry.isWall(maze, lx, lz)) {
+            plugin.messages().send(player, "pickaxe-not-here");
+            return false;
+        }
+        int top = Math.min(geometry.floorY() + 2, geometry.topY());
+        for (int y = geometry.floorY() + 1; y <= top; y++) {
+            Block wall = world.getBlockAt(block.getX(), y, block.getZ());
+            if (!wall.isEmpty()) {
+                world.spawnParticle(Particle.BLOCK, wall.getLocation().add(0.5, 0.5, 0.5), 30, 0.3, 0.3, 0.3,
+                        wall.getBlockData());
+                world.playSound(wall.getLocation(), wall.getBlockSoundGroup().getBreakSound(), 1, 0.9f);
+                wall.setType(Material.AIR, false);
+            }
+        }
+        player.broadcastSlotBreak(EquipmentSlot.HAND);
+        plugin.messages().send(player, "pickaxe-used");
+        return true;
+    }
+
+    /**
+     * Sus pressure plate on the floor (the top of a floor block, right-clicked): armed a moment later, then it goes
+     * off under the first one to step on it. Returns whether it was put down.
+     */
+    boolean placeMine(Player player, Block floor, BlockFace face) {
+        MazeGeometry geometry = mazes.geometry(active);
+        MazeLayout maze = mazes.layout(active);
+        int lx = floor == null ? -1 : floor.getX() - geometry.minX();
+        int lz = floor == null ? -1 : floor.getZ() - geometry.minZ();
+        int y = geometry.floorY() + 1;
+        if (floor == null || face != BlockFace.UP || floor.getWorld() != world || floor.getY() != geometry.floorY()
+                || lx < 0 || lz < 0 || lx >= geometry.sizeX() || lz >= geometry.sizeZ()
+                || geometry.isWall(maze, lx, lz) || !world.getBlockAt(floor.getX(), y, floor.getZ()).isEmpty()
+                || mines.isTaken(floor.getX(), y, floor.getZ())) {
+            plugin.messages().send(player, "mine-bad-spot");
+            return false;
+        }
+        Settings.MineSettings config = settings.pickups().mines();
+        mines.place(world, floor.getX(), y, floor.getZ(), config.block(), ticks + config.armTicks());
+        world.playSound(floor.getLocation().add(0.5, 1, 0.5), Sound.BLOCK_METAL_PRESSURE_PLATE_CLICK_OFF, 1, 0.7f);
+        plugin.messages().send(player, "mine-placed", ph("seconds", config.armTicks() / 20.0));
+        return true;
+    }
+
+    /**
+     * A blast at {@code center}: every standing player it reaches (within {@code radius}, no wall in between) is down
+     * ({@code cause}: the message), unless protected or holding a totem; monsters it reaches are knocked out.
+     */
+    void explosion(Location center, double radius, String cause) {
+        world.spawnParticle(Particle.EXPLOSION_EMITTER, center, 1);
+        world.playSound(center, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 1);
+        for (Player player : standing()) {
+            if (reaches(center, player, radius) && !isProtected(player) && !saveWithTotem(player, null)) {
+                game.downBy(player, cause);
+            }
+        }
+        List<Entity> hit = new ArrayList<>();
+        for (Entity monster : monsters.walkers()) {
+            if (reaches(center, monster, radius)) {
+                hit.add(monster);
+            }
+        }
+        for (Entity monster : hit) {
+            monsters.knockOut(monster, standing());
+        }
+    }
+
+    /** Is some part of {@code target} within {@code radius} of {@code from} with no wall in between? */
+    boolean reaches(Location from, Entity target, double radius) {
+        if (target.getWorld() != from.getWorld()) {
+            return false;
+        }
+        for (double share : new double[]{0.15, 0.5, 0.9}) {
+            Location point = target.getLocation().add(0, target.getHeight() * share, 0);
+            double distance = from.distance(point);
+            if (distance > radius) {
+                continue;
+            }
+            if (distance < 0.01 || world.rayTraceBlocks(from, point.toVector().subtract(from.toVector()), distance,
+                    FluidCollisionMode.NEVER, true) == null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ---- machines ----
+
+    boolean isMachineBlock(Block block) {
+        return machines.isMachineBlock(block);
+    }
+
+    boolean isMachineHitbox(Entity entity) {
+        return machines.isHitbox(entity);
+    }
+
+    void clickMachineBlock(Player player, Block block, Vector at, BlockFace face) {
+        if (!over && !isDown(player)) {
+            machines.clickBlock(player, block, at, face);
+        }
+    }
+
+    void clickMachineHitbox(Player player) {
+        if (!over && !isDown(player)) {
+            machines.clickHitbox(player);
+        }
+    }
+
+    /** Puts one of {@code item} into the player's hotbar; false if it's full. */
+    boolean give(Player player, ShopItem item) {
+        return ShopItems.giveToHotbar(player, shopItems.create(item));
+    }
+
+    void addPoints(Player player, int amount) {
+        points.merge(player.getUniqueId(), amount, Integer::sum);
+    }
+
+    boolean isStanding(Player player) {
+        return game.onlinePlayers().contains(player) && !isDown(player);
+    }
+
     /** A click on a barrel: buy what's in it if the player has the points. */
     void clickBarrel(Player player, Entity hitbox) {
         ShopItem item = barrels.contentOf(hitbox);
@@ -601,6 +760,8 @@ final class Match {
         monsters.clear();
         puffs.clear();
         barrels.clear();
+        mines.clear();
+        machines.clear();
     }
 
     /** Game over (everyone left): everything removed, chunks free. */

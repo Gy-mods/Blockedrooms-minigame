@@ -13,7 +13,9 @@ public enum ShopItem {
     REVIVE("revive", Material.GHAST_TEAR, 30, 2),
     TOTEM("totem", Material.TOTEM_OF_UNDYING, 40, 1),
     WOODEN_SWORD("wooden-sword", Material.WOODEN_SWORD, 40, 1),
-    BACKSHROOM("backshroom", Material.BROWN_MUSHROOM, 50, 1);
+    BACKSHROOM("backshroom", Material.BROWN_MUSHROOM, 50, 1),
+    WOODEN_PICKAXE("wooden-pickaxe", Material.WOODEN_PICKAXE, 20, 2),
+    SUS_PRESSURE_PLATE("sus-pressure-plate", Material.LIGHT_WEIGHTED_PRESSURE_PLATE, 30, 2);
 
     /** Marks the game's items (value: the id), so a plain bread or totem never counts. */
     static final NamespacedKey TAG = new NamespacedKey("brooms", "item");
@@ -51,7 +53,11 @@ public enum ShopItem {
         if (stack == null || stack.isEmpty() || !stack.hasItemMeta()) {
             return null;
         }
-        String id = stack.getItemMeta().getPersistentDataContainer().get(TAG, PersistentDataType.STRING);
+        return byId(stack.getItemMeta().getPersistentDataContainer().get(TAG, PersistentDataType.STRING));
+    }
+
+    /** The item with this id (as in config.yml), or null. */
+    public static ShopItem byId(String id) {
         for (ShopItem item : values()) {
             if (item.id.equals(id)) {
                 return item;

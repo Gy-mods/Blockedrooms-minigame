@@ -46,7 +46,14 @@ public final class Messages {
     }
 
     public Component get(String key, TagResolver... placeholders) {
-        return MINI.deserialize(yaml.getString(key, key), placeholders);
+        return MINI.deserialize(text(key), placeholders);
+    }
+
+    /** The message from messages.yml, else the built-in one (older files lack the new ones), else the key. */
+    private String text(String key) {
+        // getString(key, fallback) would skip the built-in defaults
+        String text = yaml.getString(key);
+        return text != null ? text : key;
     }
 
     public List<Component> lines(String key, TagResolver... placeholders) {
@@ -57,8 +64,12 @@ public final class Messages {
         return lines;
     }
 
+    /** Sends a message with the prefix; a message set to "" in messages.yml isn't sent at all. */
     public void send(CommandSender to, String key, TagResolver... placeholders) {
-        to.sendMessage(prefix.append(get(key, placeholders)));
+        String text = text(key);
+        if (!text.isEmpty()) {
+            to.sendMessage(prefix.append(MINI.deserialize(text, placeholders)));
+        }
     }
 
     /** For admin output that isn't in messages.yml. */

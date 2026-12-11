@@ -121,6 +121,101 @@ barrels:
       weight: 1
       seconds: 5
       darkness-seconds: 6
+    # The original's hammer. Right- or left-click a wall: a hole two blocks high at the floor, then it breaks. Only
+    # walls between two rooms (never the outer wall, so nobody gets out).
+    wooden-pickaxe:
+      price: 20
+      weight: 2
+    # Right-click the floor to put it down; it's armed arm-seconds later. The first one to step on it sets it off
+    # (a player, or a monster too if monsters-trigger): everyone within radius blocks is down (not through walls),
+    # monsters there are knocked out. block: what it looks like on the floor.
+    sus-pressure-plate:
+      price: 30
+      weight: 2
+      block: LIGHT_WEIGHTED_PRESSURE_PLATE
+      radius: 3
+      arm-seconds: 1.5
+      monsters-trigger: true
+
+# From first-round on, each round may get one machine (chance 0-1): a vending or a gambling machine, picked by the
+# weights. It stands against a wall inside a room of the maze players are in, and is gone at the mazeshift. Both are a
+# column of two blocks: the output block at the bottom (a crafter: what you get comes out of it) and the display
+# block on top, with more blocks around them if you like (trapdoors on the sides).
+machines:
+  first-round: 3
+  chance: 1.0
+  vending-weight: 1
+  gambling-weight: 1
+  vending:
+    # The machine's blocks, one per line: "x y z block", as if its front faced south (x = east, y = up, z = south);
+    # the plugin turns it to face the hallway. 0 0 0 is the output block, 0 1 0 must be a chiseled bookshelf. Change
+    # the wood of the trapdoors etc. here, or build a machine and copy it with /brooms machine capture vending.
+    blocks:
+      - 0 0 0 minecraft:crafter[orientation=south_up]
+      - 0 1 0 minecraft:chiseled_bookshelf[facing=south]
+      - -1 0 0 minecraft:oak_trapdoor[facing=west,open=true]
+      - -1 1 0 minecraft:oak_trapdoor[facing=west,open=true]
+      - 1 0 0 minecraft:oak_trapdoor[facing=east,open=true]
+      - 1 1 0 minecraft:oak_trapdoor[facing=east,open=true]
+    # The books in the bookshelf are what you can buy. They all look the same: you only know the price.
+    book: BOOK
+    # One entry per bookshelf column, left to right: its price, and the items its 2 books are picked from.
+    columns:
+      - price: 20
+        items: [crystal, energy-shot, wooden-pickaxe]
+      - price: 30
+        items: [teleporter, revive, sus-pressure-plate]
+      - price: 40
+        items: [totem, wooden-sword, backshroom]
+    # Shown under each column, with the price on it (price-tag in messages.yml).
+    price-tag: NAME_TAG
+  gambling:
+    # As above; 0 1 0 must be a shelf (any wood). /brooms machine capture gambling copies one you built.
+    blocks:
+      - 0 0 0 minecraft:crafter[orientation=south_up]
+      - 0 1 0 minecraft:oak_shelf[facing=south]
+      - -1 0 0 minecraft:oak_trapdoor[facing=west,open=true]
+      - -1 1 0 minecraft:oak_trapdoor[facing=west,open=true]
+      - 1 0 0 minecraft:oak_trapdoor[facing=east,open=true]
+      - 1 1 0 minecraft:oak_trapdoor[facing=east,open=true]
+    # Points for one roll (click the machine, either button).
+    price: 10
+    # The three items on the shelf change every change-seconds; the first stops after spin-seconds, the others
+    # stop-gap-seconds after each other. prize-delay-seconds after the last one stops, the prize comes out.
+    spin-seconds: 2
+    stop-gap-seconds: 0.5
+    change-seconds: 0.1
+    prize-delay-seconds: 0.5
+    # What can come up. item: what the shelf shows; weight: how often, compared to the others; effect:
+    #   points  - points for the one who rolled, if they're within radius blocks (not through walls)
+    #   explode - everyone within radius is down (not through walls), monsters there are knocked out
+    #   nothing - nothing at all
+    #   item    - a random item for the one who rolled, if they're within radius: one of items, all equally likely
+    #             (no items = any item)
+    # Rename them, change them or add more; the messages are gamble-points, gamble-explode, gamble-nothing and
+    # gamble-item in messages.yml.
+    outcomes:
+      snowballs:
+        item: SNOWBALL
+        weight: 40
+        effect: points
+        points: 20
+        radius: 3
+      tnt:
+        item: TNT
+        weight: 20
+        effect: explode
+        radius: 4
+      dirt:
+        item: DIRT
+        weight: 10
+        effect: nothing
+      chest:
+        item: CHEST
+        weight: 30
+        effect: item
+        radius: 3
+        items: []
 
 maze:
   # New mazes are built when someone joins an empty lobby, at most once per this many seconds per arena.
@@ -154,4 +249,4 @@ proxy:
   fallback-server: ''
 
 # Don't change this: it tells newer versions of the plugin how to update this file.
-config-version: 2
+config-version: 3

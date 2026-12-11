@@ -3,6 +3,7 @@ package me.sirsz.blockedrooms.game;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import me.sirsz.blockedrooms.BlockedRooms;
 import me.sirsz.blockedrooms.arena.Arena;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
@@ -91,7 +92,16 @@ public final class GameEntityRules implements Listener {
             if (mainHand && game != null) {
                 game.clickBarrel(event.getPlayer(), entity);
             }
+        } else if (isMachinePart(entity)) {
+            event.setCancelled(true);
+            if (mainHand && game != null && game.isMachineHitbox(entity)) {
+                game.clickMachineHitbox(event.getPlayer());
+            }
         }
+    }
+
+    private static boolean isMachinePart(Entity entity) {
+        return entity.getPersistentDataContainer().has(Machines.TAG);
     }
 
     @EventHandler
@@ -108,28 +118,44 @@ public final class GameEntityRules implements Listener {
             if (game != null) {
                 game.slay(event.getPlayer(), attacked);
             }
+        } else if (isMachinePart(attacked)) {
+            event.setCancelled(true);
+            if (game != null && game.isMachineHitbox(attacked)) {
+                game.clickMachineHitbox(event.getPlayer());
+            }
         }
     }
 
     /**
-     * Crystals, energy shots, teleporters and backshrooms work on a right-click; none of the game items do their
-     * vanilla thing.
+     * The machine's blocks only do the machine's thing. The game items work on a right-click (the wooden pickaxe on a
+     * left-click too); none of them do their vanilla thing.
      */
     @EventHandler(priority = EventPriority.LOW)
     public void onUse(PlayerInteractEvent event) {
-        if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK
-                || event.getHand() == null) {
+        Player player = event.getPlayer();
+        Game game = gameOf(player);
+        Block clicked = event.getClickedBlock();
+        Action action = event.getAction();
+        if (clicked != null && game != null && game.isMachineBlock(clicked)) {
+            // No taking a book, swapping shelf items, opening the crafter or flipping a trapdoor
+            event.setCancelled(true);
+            if (action == Action.RIGHT_CLICK_BLOCK && event.getHand() == EquipmentSlot.HAND) {
+                game.clickMachineBlock(player, clicked, event.getClickedPosition(), event.getBlockFace());
+            }
             return;
         }
         ShopItem item = ShopItem.of(event.getItem());
-        if (item == null) {
+        boolean rightClick = action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK;
+        boolean hammer = action == Action.LEFT_CLICK_BLOCK && item == ShopItem.WOODEN_PICKAXE;
+        if (item == null || event.getHand() == null || !rightClick && !hammer) {
             return;
         }
-        // No eating the bread, no throwing the pearl, no planting the mushroom
+        // No eating the bread, no throwing the pearl, no planting the mushroom or the plate, no digging
         event.setUseItemInHand(Event.Result.DENY);
-        Player player = event.getPlayer();
-        Game game = gameOf(player);
-        if (game != null && game.useItem(player, item)) {
+        if (hammer) {
+            event.setCancelled(true);
+        }
+        if (game != null && game.useItem(player, item, clicked, event.getBlockFace())) {
             ItemStack stack = player.getInventory().getItem(event.getHand());
             player.getInventory().setItem(event.getHand(), stack.subtract());
         }

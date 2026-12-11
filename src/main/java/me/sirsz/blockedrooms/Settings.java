@@ -1,8 +1,10 @@
 package me.sirsz.blockedrooms;
 
+import me.sirsz.blockedrooms.game.MachineSettings;
 import me.sirsz.blockedrooms.game.ShopItem;
 import me.sirsz.blockedrooms.game.SpawnPlan;
 import me.sirsz.blockedrooms.maze.MazeTheme;
+import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
@@ -14,7 +16,7 @@ import java.util.logging.Logger;
 public record Settings(int countdownSeconds, boolean pvp, int rounds, int roundSeconds, int rebuildAfterSeconds,
                        double health, StaminaSettings stamina, int mazeCooldownSeconds, double millisPerTick,
                        double loops, double deadEnds, MazeTheme theme, MonsterSettings monsters,
-                       PickupSettings pickups, boolean sidebarOutsideGames) {
+                       PickupSettings pickups, MachineSettings machines, boolean sidebarOutsideGames) {
 
     /** config.yml stamina.* (see StaminaBar). */
     public record StaminaSettings(double sprintSeconds, double refillSeconds, double restSeconds, double unlockAt) {
@@ -34,7 +36,7 @@ public record Settings(int countdownSeconds, boolean pvp, int rounds, int roundS
     public record PickupSettings(int puffPoints, int bigPuffPoints, double bigPuffChance, String puffSound,
                                  float puffPitch, int barrels, Map<ShopItem, Offer> offers, int crystalLevel,
                                  int crystalSeconds, int energySeconds, int backshroomSeconds,
-                                 int backshroomDarknessSeconds) {
+                                 int backshroomDarknessSeconds, MineSettings mines) {
 
         public Offer offer(ShopItem item) {
             return offers.get(item);
@@ -43,6 +45,13 @@ public record Settings(int countdownSeconds, boolean pvp, int rounds, int roundS
 
     /** One barrel item's price and how often it turns up. */
     public record Offer(int price, int weight) {
+    }
+
+    /**
+     * config.yml barrels.items.sus-pressure-plate.*: what a placed one looks like, how far its blast reaches, how long
+     * until it's armed, and whether monsters set it off too.
+     */
+    public record MineSettings(Material block, double radius, int armTicks, boolean monstersTrigger) {
     }
 
     private static Map<ShopItem, Offer> offers(FileConfiguration config) {
@@ -93,7 +102,8 @@ public record Settings(int countdownSeconds, boolean pvp, int rounds, int roundS
                 Math.max(1, config.getInt("barrels.items.crystal.seconds", 10)),
                 Math.max(1, config.getInt("barrels.items.energy-shot.seconds", 15)),
                 Math.max(1, config.getInt("barrels.items.backshroom.seconds", 5)),
-                Math.max(0, config.getInt("barrels.items.backshroom.darkness-seconds", 6)));
+                Math.max(0, config.getInt("barrels.items.backshroom.darkness-seconds", 6)),
+                mines(config, logger));
         return new Settings(
                 Math.max(1, config.getInt("lobby.countdown-seconds", 30)),
                 config.getBoolean("game.pvp", false),
@@ -109,6 +119,21 @@ public record Settings(int countdownSeconds, boolean pvp, int rounds, int roundS
                 MazeTheme.from(maze, logger),
                 monsters,
                 pickups,
+                MachineSettings.from(config.getConfigurationSection("machines"), logger),
                 config.getBoolean("sidebar.show-outside-games", true));
+    }
+
+    private static MineSettings mines(FileConfiguration config, Logger logger) {
+        String path = "barrels.items.sus-pressure-plate.";
+        String name = config.getString(path + "block", "LIGHT_WEIGHTED_PRESSURE_PLATE");
+        Material block = Material.matchMaterial(name);
+        if (block == null || !block.isBlock()) {
+            logger.warning(path + "block: '" + name + "' isn't a block, using LIGHT_WEIGHTED_PRESSURE_PLATE");
+            block = Material.LIGHT_WEIGHTED_PRESSURE_PLATE;
+        }
+        return new MineSettings(block,
+                Math.max(0, config.getDouble(path + "radius", 3)),
+                (int) Math.round(Math.max(0, config.getDouble(path + "arm-seconds", 1.5)) * 20),
+                config.getBoolean(path + "monsters-trigger", true));
     }
 }

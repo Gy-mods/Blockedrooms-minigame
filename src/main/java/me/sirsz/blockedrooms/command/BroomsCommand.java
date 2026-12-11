@@ -7,6 +7,7 @@ import me.sirsz.blockedrooms.arena.BlockPos;
 import me.sirsz.blockedrooms.game.Game;
 import me.sirsz.blockedrooms.game.GameState;
 import me.sirsz.blockedrooms.game.JoinResult;
+import me.sirsz.blockedrooms.game.Machines;
 import me.sirsz.blockedrooms.game.QuitReason;
 import me.sirsz.blockedrooms.game.ShopItem;
 import me.sirsz.blockedrooms.game.ShopItems;
@@ -15,6 +16,9 @@ import me.sirsz.blockedrooms.proxy.ProxyMode;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.Directional;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
@@ -40,7 +44,7 @@ public final class BroomsCommand implements TabExecutor {
     private static final String PLAY_PERMISSION = "brooms.play";
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_-]{1,32}");
     private static final List<String> TOP = List.of("help", "create", "delete", "edit", "save", "list", "join", "quit",
-            "proxy", "give");
+            "proxy", "give", "machine");
     private static final List<String> SETTINGS = List.of("setpos", "floorwidth", "wallheight", "clonemaze",
             "minplayers", "maxplayers", "setlobby", "preview", "info");
     private static final Map<String, String> ALIASES = Map.of("leave", "quit");
@@ -87,6 +91,12 @@ public final class BroomsCommand implements TabExecutor {
             case "give" -> {
                 if (admin(sender) && usage(sender, args.length >= 2, "/brooms give <item> [player]")) {
                     give(sender, word(args[1]), args.length >= 3 ? args[2] : null);
+                }
+            }
+            case "machine" -> {
+                if (admin(sender) && usage(sender, args.length >= 3, "/brooms machine <capture|place> "
+                        + "<vending|gambling>")) {
+                    machine(sender, word(args[1]), word(args[2]));
                 }
             }
             default -> {
@@ -260,6 +270,54 @@ public final class BroomsCommand implements TabExecutor {
             return;
         }
         messages.send(sender, "item-given", ph("name", plugin.shopItems().name(item)), ph("player", target.getName()));
+    }
+
+    /**
+     * capture: copies a machine someone built (look at its bottom block) into config.yml; place: puts one down on the
+     * block you look at, facing you.
+     */
+    private void machine(CommandSender sender, String action, String kindName) {
+        if (!(sender instanceof Player player)) {
+            messages.send(sender, "player-only");
+            return;
+        }
+        Machines.Kind kind = kindName.equals("vending") ? Machines.Kind.VENDING
+                : kindName.equals("gambling") ? Machines.Kind.GAMBLING : null;
+        Block target = player.getTargetBlockExact(8);
+        if (kind == null || !Set.of("capture", "place").contains(action)) {
+            messages.send(sender, "usage", ph("usage", "/brooms machine <capture|place> <vending|gambling>"));
+            return;
+        }
+        if (target == null) {
+            messages.send(sender, "machine-look-at-block");
+            return;
+        }
+        // The machine's front faces the player
+        BlockFace front = player.getFacing().getOppositeFace();
+        if (action.equals("place")) {
+            Machines.place(plugin, target.getRelative(BlockFace.UP), front, kind);
+            messages.send(sender, "machine-placed", ph("kind", kindName));
+            return;
+        }
+        // The bottom block: looking at the top block works too
+        if (Machines.isDisplay(target, kind)) {
+            target = target.getRelative(BlockFace.DOWN);
+        }
+        Block top = target.getRelative(BlockFace.UP);
+        if (!Machines.isDisplay(top, kind) || !(top.getBlockData() instanceof Directional directional)) {
+            messages.send(sender, "machine-not-found", ph("kind", kindName));
+            return;
+        }
+        front = directional.getFacing();
+        List<String> lines = Machines.capture(target, front);
+        plugin.getConfig().set("machines." + kindName + ".blocks", lines);
+        plugin.saveConfig();
+        plugin.reloadSettings();
+        messages.send(sender, "machine-captured", ph("kind", kindName), ph("blocks", lines.size()),
+                ph("front", front.name().toLowerCase(Locale.ROOT)));
+        for (String line : lines) {
+            messages.sendRaw(sender, "<gray>" + line);
+        }
     }
 
     private static List<String> itemIds() {
@@ -599,6 +657,11 @@ public final class BroomsCommand implements TabExecutor {
         messages.sendRaw(sender, "<yellow>/brooms <arena> info");
         messages.sendRaw(sender, "<yellow>/brooms proxy <arena> enable|disable");
         messages.sendRaw(sender, "<yellow>/brooms give <item> [player]</yellow> <gray>- a barrel item, for testing");
+        messages.sendRaw(sender, "<yellow>/brooms machine capture <vending|gambling></yellow> <gray>- copy a machine "
+                + "you built (look at its bottom block) into config.yml");
+        messages.sendRaw(sender, "<yellow>/brooms machine place <vending|gambling></yellow> <gray>- put one down on "
+                + "the block you look at");
+        messages.sendRaw(sender, "<yellow>/brooms give <item> [player]</yellow> <gray>- a barrel item, for testing");
         messages.sendRaw(sender, "<gray>While editing an arena you can leave out its name: /brooms floorwidth 3");
     }
 
@@ -740,6 +803,10 @@ public final class BroomsCommand implements TabExecutor {
             options.addAll(itemIds());
         } else if (admin && args.length == 3 && first.equals("give")) {
             Bukkit.getOnlinePlayers().forEach(player -> options.add(player.getName()));
+        } else if (admin && args.length == 2 && first.equals("machine")) {
+            options.addAll(List.of("capture", "place"));
+        } else if (admin && args.length == 3 && first.equals("machine")) {
+            options.addAll(List.of("vending", "gambling"));
         } else if (admin && setting.equals("setpos")) {
             options.add(settingArg == 1 ? "pos1" : "~");
             if (settingArg == 1) {
